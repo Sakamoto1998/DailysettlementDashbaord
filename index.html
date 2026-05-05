@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Daily Settlement Dashboard</title>
+    <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
+    <style>
+        :root { --primary: #4f46e5; --bg: #f3f4f6; --card-bg: #ffffff; --text: #111827; --border: #e5e7eb; --dark-btn: #1e293b; --danger: #ef4444; }
+        body { font-family: 'Inter', sans-serif; background: var(--bg); color: var(--text); margin: 0; padding: 20px; }
+        .container { max-width: 1300px; margin: 0 auto; display: flex; flex-direction: column; gap: 20px; }
+        .header-section { text-align: center; padding: 10px 0 20px 0; }
+        .header-section h1 { margin: 0; font-weight: 800; letter-spacing: -1px; color: #1e293b; font-size: 2.2rem; text-transform: uppercase; }
+        .date-line { display: flex; justify-content: center; align-items: center; gap: 10px; margin-top: 5px; }
+        .line { height: 2px; width: 40px; background: var(--primary); border-radius: 2px; }
+        #liveDate { margin: 0; color: #6b7280; font-weight: 600; font-size: 0.9rem; letter-spacing: 1px; }
+
+        .salary-bar {
+            background: #1e293b; color: #cbd5e1; padding: 12px; border-radius: 4px;
+            display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+            gap: 8px; font-size: 0.75rem; border-bottom: 4px solid var(--primary);
+        }
+        .salary-bar b { color: white; margin-left: 4px; }
+        .tool-row { display: grid; grid-template-columns: 1fr 1.5fr 1fr; gap: 20px; }
+        .card { background: var(--card-bg); padding: 20px; border-radius: 12px; border: 1px solid var(--border); box-shadow: 0 1px 3px rgba(0,0,0,0.1); }
+        .layout-grid { display: grid; grid-template-columns: 320px 1fr; gap: 20px; }
+        .table-container { background: white; border-radius: 12px; border: 1px solid var(--border); overflow: hidden; }
+        table { width: 100%; border-collapse: collapse; }
+        th { background: #f9fafb; padding: 12px; text-align: left; font-size: 0.75rem; color: #6b7280; border-bottom: 1px solid var(--border); }
+        td { padding: 8px; border-bottom: 1px solid #f3f4f6; }
+        label { display: block; font-size: 0.8rem; font-weight: 600; margin-top: 12px; color: #4b5563; }
+        input { width: 100%; padding: 10px; border: 1px solid var(--border); border-radius: 8px; font-size: 0.95rem; box-sizing: border-box; transition: 0.2s; }
+        input:focus { outline: 2px solid var(--primary); border-color: transparent; }
+        input.high-sal { background: #e0e7ff; border-color: var(--primary); font-weight: bold; }
+        .btn { padding: 12px; border-radius: 8px; font-weight: 600; cursor: pointer; border: none; transition: 0.2s; display: block; width: 100%; }
+        .btn-blue { background: var(--primary); color: white; }
+        .btn-dark { background: var(--dark-btn); color: white; }
+        .btn-danger-outline { background: white; color: var(--danger); border: 1px solid var(--danger); }
+        .btn-success { background: #10b981; color: white; }
+        .res-val { font-family: monospace; font-weight: 700; text-align: right; }
+        .neg { color: #ef4444; } .pos { color: #10b981; }
+        .summary-card { background: #1e293b; color: white; padding: 25px; border-radius: 16px; text-align: center; margin-top: 20px; }
+        .grand-total { font-size: 3.5rem; font-weight: 800; display: block; color: #10b981; margin: 10px 0; }
+        .sub-stat { font-size: 1.1rem; opacity: 0.8; margin: 5px 0; display: flex; justify-content: space-between; }
+        .daily-balance-row { margin-top: 15px; padding: 12px; background: rgba(255,255,255,0.05); border-radius: 8px; border: 1px dashed rgba(255,255,255,0.2); }
+        #reportCaptureArea { padding: 10px; background: #f3f4f6; }
+    </style>
+</head>
+<body>
+
+<div class="header-section">
+    <h1>Daily <span style="color: var(--primary);">Settlement</span> Dashboard</h1>
+    <div class="date-line">
+        <div class="line"></div>
+        <p id="liveDate"></p>
+        <div class="line"></div>
+    </div>
+</div>
+
+<div class="container">
+    <div class="salary-bar">
+        <span>300-499: <b>50</b></span> <span>500-999: <b>100</b></span>
+        <span>1000-1309: <b>150</b></span> <span>1310-1800: <b>225</b></span>
+        <span>1810-2500: <b>300</b></span> <span>2510-3500: <b>350</b></span>
+        <span>3510-4500: <b>400</b></span> <span>4510-5500: <b>450</b></span>
+        <span>5510-6500: <b>500</b></span> <span>6510-7500: <b>600</b></span>
+        <span>7510-8500: <b>700</b></span> <span>8510-9500: <b>800</b></span>
+        <span>9510-11100: <b>900</b></span> <span>11100-Up: <b>1000</b></span>
+    </div>
+
+    <div class="tool-row">
+        <div class="card">
+            <h3 style="margin:0 0 10px 0">📷 Auto-Scanner</h3>
+            <input type="file" id="imagePicker" accept="image/*" style="margin-bottom:10px">
+            <button id="scanNow" class="btn btn-blue">Start Scan</button>
+            <div id="scanStatus" style="margin-top:5px; font-size:0.8rem; font-weight:bold; text-align:center; color: var(--primary);">Ready</div>
+        </div>
+
+        <div class="card">
+            <h3 style="margin:0 0 10px 0">⚡ Quick Actions</h3>
+            <input type="text" id="batchIds" placeholder="Batch IDs (1, 2...)" style="margin-bottom:10px">
+            <div style="display: flex; gap: 10px;">
+                <button onclick="apply300()" class="btn btn-dark">Apply 300</button>
+                <button onclick="resetData()" class="btn btn-danger-outline">Clear All Data</button>
+            </div>
+        </div>
+
+        <div class="card">
+            <h3 style="margin:0 0 10px 0">📄 Report</h3>
+            <p style="font-size: 0.75rem; color: #6b7280; margin-bottom: 10px;">Convert current view to image</p>
+            <button onclick="generateReport()" class="btn btn-success">Generate Image</button>
+        </div>
+    </div>
+
+    <div id="reportCaptureArea">
+        <div class="layout-grid">
+            <div class="sidebar">
+                <div class="card">
+                    <h3 style="margin:0 0 10px 0">Accounting Flow</h3>
+                    <label>Yesterday's Pundo</label>
+                    <input type="text" id="yesterdayPundo" placeholder="0.00" onchange="calc()">
+                    <label>Leo (Expense)</label>
+                    <input type="text" id="leo" onchange="calc()">
+                    <label>Dodong (Expense)</label>
+                    <input type="text" id="dodong" onchange="calc()">
+                    <label>Kabang (Expense)</label>
+                    <input type="text" id="kabang" onchange="calc()">
+                    <label>Others (Expense)</label>
+                    <input type="text" id="others" placeholder="Rent, Misc, etc." onchange="calc()">
+                </div>
+            </div>
+
+            <div class="main-content">
+                <div class="table-container">
+                    <table>
+                        <thead>
+                            <tr><th>STAFF</th><th width="100">BET</th><th width="100">HITS</th><th width="100">SALARY</th><th style="text-align:right">NET</th></tr>
+                        </thead>
+                        <tbody id="mainTable"></tbody>
+                        <tfoot>
+                            <tr style="background:#f9fafb; font-weight:800">
+                                <td>TOTALS</td><td id="tBet">0</td><td id="tHits">0</td><td id="tSal">0</td><td id="tNet" style="text-align:right">0</td>
+                            </tr>
+                        </tfoot>
+                    </table>
+                </div>
+
+                <div class="summary-card">
+                    <div class="sub-stat"><span>Yesterday's Pundo:</span> <span id="displayYestPundo">0.00</span></div>
+                    <div class="sub-stat"><span>Today's Gross (Net):</span> <span id="displayTodayGross">0.00</span></div>
+                    <div class="sub-stat"><span>Total Expenses:</span> <span id="displayTotalExpenses" style="color:#ef4444">0.00</span></div>
+                    <div class="daily-balance-row">
+                        <div class="sub-stat" style="margin:0">
+                            <span id="tapadaLabel" style="font-weight: 800;">DAILY STATUS:</span> 
+                            <span id="displayDailyActual" style="font-weight: 800;">0.00</span>
+                        </div>
+                    </div>
+                    <hr style="opacity:0.2; margin:15px 0">
+                    <span id="grandTotal" class="grand-total">0.00</span>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    const dateOptions = { year: 'numeric', month: 'long', day: 'numeric' };
+    document.getElementById('liveDate').innerText = new Date().toLocaleDateString(undefined, dateOptions);
+
+    // FIXED: Strips both commas AND periods to treat inputs as whole numbers
+    function parseV(val) {
+        if (!val) return 0;
+        let clean = val.toString().replace(/[,.]/g, '');
+        return parseFloat(clean) || 0;
+    }
+
+    function getTier(val) {
+        if (val < 300) return 0;
+        if (val <= 499) return 50;
+        if (val <= 999) return 100;
+        if (val <= 1309) return 150;
+        if (val <= 1800) return 225;
+        if (val <= 2500) return 300;
+        if (val <= 3500) return 350;
+        if (val <= 4500) return 400;
+        if (val <= 5500) return 450;
+        if (val <= 6500) return 500;
+        if (val <= 7500) return 600;
+        if (val <= 8500) return 700;
+        if (val <= 9500) return 800;
+        if (val <= 11100) return 900;
+        return 1000;
+    }
+
+    let staff = JSON.parse(localStorage.getItem('staff_db_v5')) || 
+        Array.from({length: 14}, (_, i) => ({ name: `MDdongs ${(i+1).toString().padStart(2,'0')}`, bet:0, hits:0, sal:0 }));
+
+    function draw() {
+        const body = document.getElementById("mainTable");
+        body.innerHTML = "";
+        staff.forEach((s, i) => {
+            const tr = document.createElement("tr");
+            tr.innerHTML = `
+                <td><input type="text" value="${s.name}" onchange="update(${i},'name',this.value)"></td>
+                <td><input type="text" value="${s.bet || ''}" onchange="update(${i},'bet',this.value)"></td>
+                <td><input type="text" value="${s.hits || ''}" onchange="update(${i},'hits',this.value)"></td>
+                <td><input type="text" id="s-${i}" class="${s.sal >= 300 ? 'high-sal' : ''}" value="${s.sal || ''}" onchange="update(${i},'sal',this.value)"></td>
+                <td class="res-val" id="r-${i}">0</td>
+            `;
+            body.appendChild(tr);
+        });
+        ['yesterdayPundo', 'leo', 'dodong', 'kabang', 'others'].forEach(id => {
+            const v = localStorage.getItem('fin_v5_'+id);
+            if(v) document.getElementById(id).value = v;
+        });
+        calc(true);
+    }
+
+    function update(i, field, val) {
+        if(field === 'name') {
+            staff[i].name = val;
+        } else {
+            const nVal = parseV(val);
+            if(field === 'bet') { staff[i].bet = nVal; staff[i].sal = getTier(nVal); }
+            else if(field === 'hits') staff[i].hits = nVal;
+            else if(field === 'sal') staff[i].sal = nVal;
+        }
+        draw();
+    }
+
+    function calc(skipSave = false) {
+        let b=0, h=0, s=0, todayGrossNet=0;
+        staff.forEach((st, i) => {
+            const net = st.bet - st.hits - st.sal;
+            b+=st.bet; h+=st.hits; s+=st.sal; todayGrossNet+=net;
+            const r = document.getElementById(`r-${i}`);
+            if(r) { r.innerText = net.toLocaleString(); r.className = `res-val ${net<0?'neg':'pos'}`; }
+        });
+
+        document.getElementById('tBet').innerText = b.toLocaleString();
+        document.getElementById('tHits').innerText = h.toLocaleString();
+        document.getElementById('tSal').innerText = s.toLocaleString();
+        document.getElementById('tNet').innerText = todayGrossNet.toLocaleString();
+
+        const yesterday = parseV(document.getElementById('yesterdayPundo').value);
+        const expenses = parseV(document.getElementById('leo').value) + 
+                         parseV(document.getElementById('dodong').value) + 
+                         parseV(document.getElementById('kabang').value) +
+                         parseV(document.getElementById('others').value);
+
+        const dailyActualBalance = todayGrossNet - expenses;
+        const finalBalance = yesterday + dailyActualBalance;
+
+        const labelEl = document.getElementById('tapadaLabel');
+        const dailyValEl = document.getElementById('displayDailyActual');
+        
+        dailyValEl.innerText = dailyActualBalance.toLocaleString(undefined, {minimumFractionDigits:2});
+        if(dailyActualBalance >= 0) { 
+            labelEl.innerText = "TODAY'S KABIG:"; labelEl.style.color = "#10b981"; dailyValEl.style.color = "#10b981"; 
+        } else { 
+            labelEl.innerText = "TODAY'S TAPADA:"; labelEl.style.color = "#ef4444"; dailyValEl.style.color = "#ef4444"; 
+        }
+
+        document.getElementById('displayYestPundo').innerText = yesterday.toLocaleString(undefined,{minimumFractionDigits:2});
+        document.getElementById('displayTodayGross').innerText = todayGrossNet.toLocaleString(undefined,{minimumFractionDigits:2});
+        document.getElementById('displayTotalExpenses').innerText = expenses.toLocaleString(undefined,{minimumFractionDigits:2});
+        document.getElementById('grandTotal').innerText = finalBalance.toLocaleString(undefined,{minimumFractionDigits:2});
+
+        if(!skipSave) {
+            localStorage.setItem('staff_db_v5', JSON.stringify(staff));
+            ['yesterdayPundo', 'leo', 'dodong', 'kabang', 'others'].forEach(id => {
+                localStorage.setItem('fin_v5_'+id, document.getElementById(id).value);
+            });
+        }
+    }
+
+    function apply300() {
+        const input = document.getElementById('batchIds').value;
+        if(!input) return;
+        const ids = input.split(',').map(x => parseInt(x.trim())-1);
+        ids.forEach(id => { if(id >=0 && id < 14) staff[id].sal = 300; });
+        draw();
+    }
+
+    function resetData() { 
+        if(confirm("Clear daily table and expenses?")) { 
+            staff.forEach(s=>{s.bet=0;s.hits=0;s.sal=0;}); 
+            ['leo', 'dodong', 'kabang', 'others'].forEach(id => {
+                document.getElementById(id).value = "";
+                localStorage.setItem('fin_v5_'+id, "");
+            });
+            draw(); 
+        }
+    }
+
+    async function generateReport() {
+        const element = document.getElementById('reportCaptureArea');
+        const btn = event.target;
+        btn.innerText = "Processing...";
+        const canvas = await html2canvas(element, { backgroundColor: "#f3f4f6", scale: 2 });
+        const link = document.createElement('a');
+        link.download = `Settlement-Report-${new Date().toISOString().split('T')[0]}.png`;
+        link.href = canvas.toDataURL();
+        link.click();
+        btn.innerText = "Generate Image";
+    }
+
+    document.getElementById('scanNow').onclick = async function() {
+        const picker = document.getElementById('imagePicker');
+        const status = document.getElementById('scanStatus');
+        if(!picker.files[0]) return alert("Select photo!");
+        status.innerText = "⏳ SCANNING...";
+        try {
+            const worker = await Tesseract.createWorker();
+            await worker.loadLanguage('eng');
+            await worker.initialize('eng');
+            const { data: { text } } = await worker.recognize(picker.files[0]);
+            const lines = text.split('\n');
+            lines.forEach(line => {
+                const match = line.match(/(\d+)\s+([\d,.]+)\s+([\d,.]+)/);
+                if(match) {
+                    const id = parseInt(match[1]) - 1;
+                    if(id >= 0 && id < 14) {
+                        staff[id].bet = parseV(match[2]);
+                        staff[id].hits = parseV(match[3]);
+                        staff[id].sal = getTier(staff[id].bet);
+                    }
+                }
+            });
+            await worker.terminate();
+            status.innerText = "✅ COMPLETE";
+            draw();
+        } catch (e) { status.innerText = "❌ ERROR"; }
+    }
+
+    draw();
+</script>
+</body>
+</html>
